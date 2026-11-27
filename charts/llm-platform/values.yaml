@@ -1,0 +1,33 @@
+operator:
+  image:
+    repository: ghcr.io/afnanahmd004/llm-operator
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+chat:
+  enabled: true
+  replicas: 2
+  image:
+    repository: ghcr.io/afnanahmd004/llm-chat-ui
+    tag: "0.1.0"
+  # InferenceService the UI talks to (must be in the release namespace)
+  inferenceService: chat-model
+  service:
+    port: 80
+  ingress:
+    enabled: false
+    className: nginx
+    host: chat.example.com
+
+# InferenceService objects created with the release
+inferenceServices:
+  - name: chat-model
+    model: Qwen/Qwen2.5-1.5B-Instruct
+    replicas: 1
+    gpusPerReplica: 1
+    dtype: half            # NVIDIA T4 on EC2 G4 has no bfloat16
+    maxModelLen: 4096
+    gpuMemoryUtilization: 0.9

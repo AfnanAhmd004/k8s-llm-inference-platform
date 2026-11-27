@@ -1,0 +1,14 @@
+# A 7B model on one 16 GB T4 needs 4-bit weights.
+apiVersion: inference.llmplatform.io/v1alpha1
+kind: InferenceService
+metadata:
+  name: qwen7b
+  namespace: llm-platform
+spec:
+  model: Qwen/Qwen2.5-7B-Instruct-AWQ
+  servedModelName: qwen7b
+  quantization: awq
+  dtype: half
+  maxModelLen: 4096
+  gpuMemoryUtilization: 0.92
+  replicas: 1

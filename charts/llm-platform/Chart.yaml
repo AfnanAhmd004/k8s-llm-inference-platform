@@ -1,0 +1,10 @@
+apiVersion: v2
+name: llm-platform
+description: vLLM inference on Kubernetes - InferenceService operator, CRD, RBAC and a Streamlit chat UI
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords: [llm, vllm, inference, operator, gpu, rke2]
+maintainers:
+  - name: Afnan Ahmed Adil
+    url: https://github.com/AfnanAhmd004

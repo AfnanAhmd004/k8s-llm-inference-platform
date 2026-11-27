@@ -1,0 +1,13 @@
+llm-platform {{ .Chart.Version }} is installed in namespace {{ .Release.Namespace }}.
+
+Watch the model servers come up (the first start downloads weights):
+  kubectl -n {{ .Release.Namespace }} get inferenceservices -w
+
+Scale a model server:
+  kubectl -n {{ .Release.Namespace }} scale llmsvc/{{ .Values.chat.inferenceService }} --replicas=2
+{{- if .Values.chat.enabled }}
+
+Open the chat UI:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-chat 8501:{{ .Values.chat.service.port }}
+  then browse to http://localhost:8501
+{{- end }}

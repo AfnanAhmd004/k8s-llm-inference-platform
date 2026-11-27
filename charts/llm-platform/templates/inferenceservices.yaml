@@ -1,0 +1,11 @@
+{{- range .Values.inferenceServices }}
+---
+apiVersion: inference.llmplatform.io/v1alpha1
+kind: InferenceService
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "llm-platform.labels" $ | nindent 4 }}
+spec:
+  {{- toYaml (omit . "name") | nindent 2 }}
+{{- end }}
