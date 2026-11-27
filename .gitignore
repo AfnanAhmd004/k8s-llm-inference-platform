@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+docker/.env
+rendered.yaml
+benchmark.csv
+*.kubeconfig
