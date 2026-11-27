@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: Helm lint
+        run: helm lint charts/llm-platform
+      - name: Render chart and validate against Kubernetes schemas
+        run: |
+          helm template llm charts/llm-platform --namespace llm-platform --include-crds > rendered.yaml
+          kubeconform -strict -summary -kubernetes-version 1.30.0 -ignore-missing-schemas rendered.yaml
+      - name: Validate plain manifests
+        run: kubeconform -strict -summary -kubernetes-version 1.30.0 -ignore-missing-schemas k8s/
+      - name: Lint shell scripts
+        run: shellcheck deploy/aws/*.sh deploy/rke2/*.sh deploy/rancher/*.sh
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f docker/Dockerfile.app -t llm-chat-ui:ci .
+      - run: docker build -f operator/Dockerfile -t llm-operator:ci .
