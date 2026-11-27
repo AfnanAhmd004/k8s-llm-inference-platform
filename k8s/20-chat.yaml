@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat-ui
+  namespace: llm-platform
+  labels: {app.kubernetes.io/name: chat-ui}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app.kubernetes.io/name: chat-ui}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: chat-ui}
+    spec:
+      containers:
+        - name: chat
+          image: ghcr.io/afnanahmd004/llm-chat-ui:0.1.0
+          env:
+            - {name: VLLM_BASE_URL, value: "http://vllm-chat-model:8000/v1"}
+            - {name: MODEL_NAME, value: chat-model}
+          ports:
+            - {name: http, containerPort: 8501}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /_stcore/health, port: http}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-ui
+  namespace: llm-platform
+spec:
+  sessionAffinity: ClientIP              # Streamlit keeps session state per pod
+  selector: {app.kubernetes.io/name: chat-ui}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: chat-ui
+  namespace: llm-platform
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: chat-ui}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: chat-ui
+  namespace: llm-platform
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"   # long streamed answers
+    nginx.ingress.kubernetes.io/affinity: cookie            # sticky sessions for Streamlit websockets
+spec:
+  ingressClassName: nginx                # RKE2 ships ingress-nginx
+  rules:
+    - host: chat.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: chat-ui, port: {number: 80}}

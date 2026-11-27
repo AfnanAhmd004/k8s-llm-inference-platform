@@ -1,0 +1,32 @@
+# /etc/rancher/rke2/config.yaml on the control-plane node.
+# RKE2 runs kube-apiserver, etcd, kube-scheduler and kube-controller-manager
+# as static pods on this node; kubelet and containerd run as host services.
+token: "<shared-cluster-token>"          # same value on every agent
+write-kubeconfig-mode: "0640"
+tls-san:
+  - "<control-plane-private-ip>"
+  - "<control-plane-dns-name>"
+cni: canal                               # default RKE2 CNI (Calico policy + Flannel VXLAN)
+cluster-cidr: "10.42.0.0/16"
+service-cidr: "10.43.0.0/16"
+
+# Keep user workloads off the control plane; inference runs on GPU agents.
+node-taint:
+  - "CriticalAddonsOnly=true:NoExecute"
+node-label:
+  - "node-role.llm-platform/control-plane=true"
+
+# etcd: scheduled snapshots so the cluster state can be restored
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 10
+
+# Component flags (passed through to the static pods)
+kube-apiserver-arg:
+  - "audit-log-path=/var/lib/rancher/rke2/server/logs/audit.log"
+  - "audit-log-maxage=30"
+kube-controller-manager-arg:
+  - "node-monitor-grace-period=40s"
+kube-scheduler-arg:
+  - "bind-address=127.0.0.1"
+kubelet-arg:
+  - "max-pods=110"

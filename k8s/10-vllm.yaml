@@ -1,0 +1,63 @@
+# Plain-manifest path (without the operator): one vLLM replica on a GPU node.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-chat-model
+  namespace: llm-platform
+  labels: {app.kubernetes.io/name: vllm, app.kubernetes.io/instance: chat-model}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                       # one GPU per pod: never run old and new side by side
+  selector:
+    matchLabels: {app.kubernetes.io/name: vllm, app.kubernetes.io/instance: chat-model}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: vllm, app.kubernetes.io/instance: chat-model}
+    spec:
+      runtimeClassName: nvidia
+      nodeSelector:
+        node-role.llm-platform/gpu: "true"
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:latest
+          args:
+            - --model=Qwen/Qwen2.5-1.5B-Instruct
+            - --served-model-name=chat-model
+            - --dtype=half
+            - --max-model-len=4096
+            - --gpu-memory-utilization=0.90
+            - --port=8000
+          ports:
+            - {name: http, containerPort: 8000}
+          resources:
+            requests: {cpu: "2", memory: 8Gi}
+            limits: {nvidia.com/gpu: 1, memory: 14Gi}
+          startupProbe:                    # first start downloads the weights
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+          volumeMounts:
+            - {name: hf-cache, mountPath: /root/.cache/huggingface}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - name: hf-cache
+          emptyDir: {}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-chat-model
+  namespace: llm-platform
+spec:
+  selector: {app.kubernetes.io/name: vllm, app.kubernetes.io/instance: chat-model}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

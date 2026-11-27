@@ -1,0 +1,9 @@
+# /etc/rancher/rke2/config.yaml on each GPU worker (agent) node, e.g. EC2 g4dn.xlarge.
+server: "https://<control-plane-private-ip>:9345"
+token: "<shared-cluster-token>"
+node-label:
+  - "node-role.llm-platform/gpu=true"
+  - "nvidia.com/gpu.present=true"
+kubelet-arg:
+  - "max-pods=110"
+  - "eviction-hard=memory.available<500Mi,nodefs.available<10%"

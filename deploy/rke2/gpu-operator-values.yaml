@@ -1,0 +1,20 @@
+# NVIDIA GPU Operator on RKE2: point the container toolkit at RKE2's containerd.
+#   helm repo add nvidia https://helm.ngc.nvidia.com/nvidia && helm repo update
+#   helm install gpu-operator nvidia/gpu-operator -n gpu-operator --create-namespace \
+#     -f deploy/rke2/gpu-operator-values.yaml
+driver:
+  enabled: false            # driver already installed on the host by ec2-g4-bootstrap.sh
+toolkit:
+  env:
+    - name: CONTAINERD_CONFIG
+      value: /var/lib/rancher/rke2/agent/etc/containerd/config.toml.tmpl
+    - name: CONTAINERD_SOCKET
+      value: /run/k3s/containerd/containerd.sock
+    - name: CONTAINERD_RUNTIME_CLASS
+      value: nvidia
+    - name: CONTAINERD_SET_AS_DEFAULT
+      value: "true"
+devicePlugin:
+  enabled: true             # advertises nvidia.com/gpu to the scheduler
+dcgmExporter:
+  enabled: true             # GPU metrics for Prometheus / Rancher monitoring

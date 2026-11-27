@@ -1,0 +1,93 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: inferenceservices.inference.llmplatform.io
+spec:
+  group: inference.llmplatform.io
+  scope: Namespaced
+  names:
+    kind: InferenceService
+    listKind: InferenceServiceList
+    plural: inferenceservices
+    singular: inferenceservice
+    shortNames: [llmsvc]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+        scale:                              # enables `kubectl scale llmsvc/<name> --replicas=N`
+          specReplicasPath: .spec.replicas
+          statusReplicasPath: .status.readyReplicas
+      additionalPrinterColumns:
+        - {name: Model, type: string, jsonPath: .spec.model}
+        - {name: Desired, type: integer, jsonPath: .spec.replicas}
+        - {name: Ready, type: integer, jsonPath: .status.readyReplicas}
+        - {name: Phase, type: string, jsonPath: .status.phase}
+        - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [model]
+              properties:
+                model:
+                  type: string
+                  minLength: 1
+                  description: Hugging Face model id or local path passed to vLLM --model
+                servedModelName:
+                  type: string
+                  description: Name clients use in the OpenAI API (defaults to the resource name)
+                replicas:
+                  type: integer
+                  minimum: 0
+                  maximum: 16
+                  default: 1
+                gpusPerReplica:
+                  type: integer
+                  enum: [1, 2, 4, 8]
+                  default: 1
+                  description: GPUs per pod, used as the tensor-parallel size
+                dtype:
+                  type: string
+                  enum: [auto, half, float16, bfloat16, float32]
+                  default: half
+                quantization:
+                  type: string
+                  enum: [awq, gptq, fp8, bitsandbytes]
+                maxModelLen:
+                  type: integer
+                  minimum: 256
+                gpuMemoryUtilization:
+                  type: number
+                  minimum: 0.1
+                  maximum: 0.95
+                  default: 0.9
+                image:
+                  type: string
+                hfTokenSecret:
+                  type: string
+                  description: Secret with key "token", for gated models
+                nodeSelector:
+                  type: object
+                  additionalProperties: {type: string}
+                runtimeClassName:
+                  type: string
+                shmSize:
+                  type: string
+                extraArgs:
+                  type: array
+                  items: {type: string}
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                phase: {type: string}
+                message: {type: string}
+                readyReplicas: {type: integer}
+                desiredReplicas: {type: integer}
+                endpoint: {type: string}
